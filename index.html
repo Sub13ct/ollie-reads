@@ -271,10 +271,17 @@ function setLocalClip(k,blob){ if(clips[k] && localKeys.has(k)) URL.revokeObject
 async function loadClips(){
   try{ (await idbAll()).forEach(([k,b])=>setLocalClip(k,b)); }catch(e){}
   // optional voice pack uploaded next to the game (voice-pack.json) so every device gets the same voice
-  try{
-    const r = await fetch('voice-pack.json',{cache:'no-cache'});
-    if(r.ok){ const pack=await r.json(); Object.entries(pack.clips||{}).forEach(([k,d])=>{ if(!localKeys.has(k)) clips[k]=d; }); }
-  }catch(e){}
+  const usePack = pack => Object.entries((pack&&pack.clips)||{}).forEach(([k,d])=>{ if(!localKeys.has(k)) clips[k]=d; });
+  if(location.protocol==='file:'){
+    // opened from a folder on the computer: browsers block reading voice-pack.json there, so load the same voice from voice-pack.js
+    await new Promise(res=>{ const s=document.createElement('script'); s.src='voice-pack.js'; s.onload=s.onerror=res; document.head.appendChild(s); });
+    usePack(window.OLLIE_PACK);
+  } else {
+    try{
+      const r = await fetch('voice-pack.json',{cache:'no-cache'});
+      if(r.ok) usePack(await r.json());
+    }catch(e){}
+  }
 }
 
 /* ================= SPEECH ================= */
